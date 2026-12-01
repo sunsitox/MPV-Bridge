@@ -2,6 +2,7 @@
 Modelo: lógica de negocio para mpv y yt-dlp.
 Versión para empaquetado (usa la API nativa de yt-dlp).
 """
+import functools
 import os
 import sys
 import shutil
@@ -18,6 +19,17 @@ except ImportError as e:
     YTDLP_DISPONIBLE = False
     print(f"[ERROR] Faltan dependencias: {e}")
 
+
+@functools.lru_cache(maxsize=1)
+def _impersonate_disponible():
+    """True si curl_cffi carga de verdad (yt-dlp lo exige para --impersonate)."""
+    try:
+        import curl_cffi  # noqa: F401
+        return True
+    except Exception:
+        return False
+
+
 # URL de un build estático de ffmpeg para Windows (solo se usa si el
 # sistema no tiene ffmpeg y hace falta fusionar video+audio al descargar).
 FFMPEG_WIN_URL = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
@@ -32,6 +44,26 @@ def _directorio_base():
     if getattr(sys, "frozen", False):
         return os.path.dirname(sys.executable)
     return os.path.dirname(os.path.abspath(__file__))
+
+
+def _ytdl_ejecutable():
+    """Ruta al ejecutable de yt-dlp que mpv necesita (script ytdl_hook).
+
+    mpv no usa el módulo Python: lanza un proceso `yt-dlp`. Si no está en el
+    PATH (caso habitual al correr desde el código con un venv), YouTube y
+    otros sitios fallan con "Failed to recognize file format"."""
+    nombre = "yt-dlp.exe" if _es_windows() else "yt-dlp"
+    candidatos = [
+        os.path.join(_directorio_base(), nombre),
+        os.path.join(os.path.dirname(os.path.abspath(sys.executable)), nombre),
+    ]
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        candidatos.append(os.path.join(meipass, nombre))
+    for ruta in candidatos:
+        if os.path.isfile(ruta):
+            return ruta
+    return shutil.which("yt-dlp")
 
 
 class MPVModel:
@@ -71,12 +103,27 @@ class MPVModel:
         elif "1080p" in calidad:
             comando.append('--ytdl-format=bestvideo[height<=1080]+bestaudio/best[height<=1080]/best')
         comando.append(f'--user-agent={self.USER_AGENT}')
+        ruta_ytdl = _ytdl_ejecutable()
+        if ruta_ytdl:
+            comando.append(f'--script-opts=ytdl_hook-ytdl_path={ruta_ytdl}')
+        opciones_raw = []
         if usar_cookies:
-            comando.append(f'--ytdl-raw-options=cookies-from-browser={navegador.lower()}')
+            opciones_raw.append(f"cookies-from-browser={navegador.lower()}")
+        if _impersonate_disponible():
+            opciones_raw.append("impersonate=chrome")
+        if opciones_raw:
+            comando.append(f"--ytdl-raw-options={','.join(opciones_raw)}")
         comando.append(url)
         return comando
 
     def reproducir(self, url, calidad, usar_cookies, navegador, on_error_temprano):
+        if _ytdl_ejecutable() is None and ("youtube.com" in url or "youtu.be" in url):
+            return False, (
+                "No se encontró el ejecutable 'yt-dlp' que mpv necesita para "
+                "resolver los enlaces de YouTube.\n\n"
+                "Instálalo con:  pip install yt-dlp\n"
+                "o coloca yt-dlp.exe junto a la aplicación."
+            )
         comando = self.construir_comando(url, calidad, usar_cookies, navegador)
         if comando is None:
             return False, "No se encontró Flatpak ni MPV nativo en tu sistema."
@@ -196,12 +243,15 @@ class MPVModel:
             'format': formato,
             'merge_output_format': 'mp4',
             'outtmpl': os.path.join(carpeta_destino, '%(title)s.%(ext)s'),
-            'impersonate': ImpersonateTarget(client='chrome'),
             'no_warnings': True,
             'noprogress': True,
             'quiet': True,
             'progress_hooks': [progress_hook],
         }
+        # --impersonate necesita curl_cffi; si no carga (p. ej. en algunos
+        # empaquetados) se descarga igual, solo sin ese bypass.
+        if _impersonate_disponible():
+            ydl_opts['impersonate'] = ImpersonateTarget(client='chrome')
 
         if usar_cookies:
             ydl_opts['cookiesfrombrowser'] = (navegador.lower(),)
@@ -222,7 +272,7 @@ class MPVModel:
                 if "403" in error_msg or "Forbidden" in error_msg:
                     error_msg += "\n\n⚠️ Bloqueo de Cloudflare (403)."
                 elif "impersonate" in error_msg.lower() or "curl_cffi" in error_msg.lower():
-                    error_msg += "\n\n⚠️ Falta curl_cffi en el empaquetado."
+                    error_msg += "\n\n⚠️ curl_cffi no está disponible en este empaquetado."
                 on_finalizado(False, f"La descarga falló.\n\nDetalle:\n{error_msg}")
 
         threading.Thread(target=run_download, daemon=True).start()

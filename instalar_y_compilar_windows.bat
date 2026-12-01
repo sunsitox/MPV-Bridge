@@ -42,9 +42,24 @@ pyinstaller --noconfirm --onefile --windowed ^
     --hidden-import yt_dlp ^
     --hidden-import curl_cffi ^
     --hidden-import curl_cffi.requests ^
+    --hidden-import _cffi_backend ^
+    --collect-all cffi ^
     --collect-all curl_cffi ^
     --collect-all yt_dlp ^
     main.py
+
+:: 6b. Compilar yt-dlp portatil (mpv lo necesita para reproducir YouTube sin depender del PATH)
+echo [INFO] Compilando yt-dlp portatil...
+pyinstaller --noconfirm --onefile ^
+    --name "yt-dlp" ^
+    --hidden-import yt_dlp ^
+    --hidden-import curl_cffi ^
+    --hidden-import curl_cffi.requests ^
+    --hidden-import _cffi_backend ^
+    --collect-all cffi ^
+    --collect-all curl_cffi ^
+    --collect-all yt_dlp ^
+    ytdlp_entry.py
 
 :: 7. Copiar mpv portatil junto al .exe (para que reproducir funcione sin instalar nada)
 if exist "mpv\mpv.exe" (
@@ -63,7 +78,7 @@ if exist "dist\MPV_Launcher_Windows.exe" (
     echo   ¡EXITO! El ejecutable se ha creado correctamente.
     echo   Ubicacion: %cd%\dist\MPV_Launcher_Windows.exe
     echo   IMPORTANTE: no muevas el .exe fuera de la carpeta 'dist',
-    echo   ya que la carpeta 'mpv' debe quedar siempre junto a el.
+    echo   ya que la carpeta 'mpv' y 'yt-dlp.exe' deben quedar siempre junto a el.
     echo   ffmpeg (necesario solo para descargar) se descarga solo,
     echo   una unica vez, la primera vez que uses "DESCARGAR VIDEO".
 ) else (

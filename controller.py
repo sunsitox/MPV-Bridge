@@ -29,19 +29,25 @@ class MPVController:
         url = self.view.obtener_url()
         if not url:
             self.view.mostrar_advertencia("Atención", "Por favor, pega una URL válida.")
+            self.view.establecer_estado("Pega un enlace para continuar", "error")
             return
+        self.view.establecer_estado("Abriendo el reproductor…", "info")
         ok, mensaje_error = self.model.reproducir(
             url, self.view.obtener_calidad(), self.view.obtener_usar_cookies(),
             self.view.obtener_navegador(), on_error_temprano=self._on_error_temprano,
         )
-        if not ok:
+        if ok:
+            self.view.establecer_estado("Reproduciendo en mpv", "ok")
+        else:
+            self.view.establecer_estado("No se pudo reproducir", "error")
             self.view.mostrar_error("Error de ejecución", mensaje_error)
 
     def pegar_url(self):
         try:
             self.view.establecer_url(self.view.obtener_texto_portapapeles())
+            self.view.establecer_estado("Enlace pegado, pulsa Reproducir", "neutro")
         except Exception:
-            pass
+            self.view.establecer_estado("No se pudo leer el portapapeles", "error")
 
     @_manejar_errores
     def descargar_video(self):
@@ -54,6 +60,7 @@ class MPVController:
             return
         self.view.habilitar_descarga(False)
         self.view.establecer_texto_descarga("CONECTANDO…")
+        self.view.establecer_estado("Preparando descarga…", "info")
         
         ok, resultado = self.model.descargar_video(
             url, self.view.obtener_calidad(), self.view.obtener_usar_cookies(),
@@ -67,6 +74,7 @@ class MPVController:
         else:
             self.view.habilitar_descarga(True)
             self.view.restaurar_texto_descarga()
+            self.view.establecer_estado("Error de descarga", "error")
             self.view.mostrar_error("Error de descarga", resultado)
 
     @_manejar_errores
@@ -100,9 +108,13 @@ class MPVController:
             self.view.cerrar_ventana_descarga()
             titulo = "Descarga completada" if ok else "Error de descarga"
             urgencia = "normal" if ok else "critical"
+            self.view.establecer_estado(mensaje, "ok" if ok else "error")
             if not self.model.enviar_notificacion_sistema(titulo, mensaje, urgencia=urgencia):
                 self.view.mostrar_notificacion(titulo, mensaje, tipo="info" if ok else "error")
         self._en_hilo_principal_seguro(actualizar)
 
     def _on_error_temprano(self, detalle):
-        self._en_hilo_principal_seguro(lambda: self.view.mostrar_error("MPV se cerró con error", f"Detalle:\n{detalle}"))
+        def avisar():
+            self.view.establecer_estado("mpv se cerró con error", "error")
+            self.view.mostrar_error("MPV se cerró con error", f"Detalle:\n{detalle}")
+        self._en_hilo_principal_seguro(avisar)

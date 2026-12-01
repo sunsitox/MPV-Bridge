@@ -50,7 +50,7 @@ Aplicación de escritorio con interfaz gráfica para **reproducir y descargar vi
 Descarga el ejecutable correspondiente a tu sistema operativo desde la sección [Releases](../../releases) y ejecútalo directamente.
 
 - **Linux:** `./MPV_Launcher_Linux`
-- **Windows:** Doble clic en `MPV_Launcher_Windows.exe` (mantén la carpeta `mpv/` junto a él, no lo muevas solo)
+- **Windows:** Doble clic en `MPV_Launcher_Windows.exe` (mantén junto a él la carpeta `mpv/` y `yt-dlp.exe`; no muevas el `.exe` solo, mpv los necesita para reproducir YouTube)
 
 ### Opción B: Desde el código fuente
 
