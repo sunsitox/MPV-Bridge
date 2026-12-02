@@ -9,6 +9,7 @@ import os
 import sys
 import shutil
 import subprocess
+import tempfile
 import threading
 import zipfile
 import urllib.request
@@ -19,12 +20,25 @@ _SIN_CONSOLA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 @functools.lru_cache(maxsize=1)
 def _impersonate_disponible():
-    """True si curl_cffi carga de verdad (yt-dlp lo exige para --impersonate)."""
+    """True si el yt-dlp que usa mpv acepta --impersonate.
+
+    Se pregunta al ejecutable real (no al módulo Python): el yt-dlp portátil
+    puede venir sin curl_cffi y, si se le pasa la opción, aborta la
+    reproducción con 'Impersonate target "chrome" is not available'.
+    """
+    ejecutable = _ytdl_ejecutable()
+    if ejecutable is None:
+        return False
     try:
-        import curl_cffi  # noqa: F401
-        return True
+        resultado = subprocess.run(
+            [ejecutable, "--list-impersonate-targets"],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            timeout=30, creationflags=_SIN_CONSOLA,
+        )
     except Exception:
         return False
+    salida = (resultado.stdout or b"").decode(errors="ignore")
+    return "curl_cffi" in salida and "(unavailable)" not in salida
 
 
 @functools.lru_cache(maxsize=1)
@@ -49,6 +63,31 @@ _MENSAJE_SIN_RUNTIME = (
 def _es_youtube(url):
     url = (url or "").lower()
     return "youtube.com" in url or "youtu.be" in url
+
+
+# Orden de preferencia al elegir la pista que mpv muestra al arrancar: mpv
+# usa la primera pista externa que recibe, así que se pasan en este orden.
+_PREFERENCIA_SUBTITULOS = ("es", "es-ES", "es-419", "en", "en-orig")
+
+
+def _orden_subtitulos(ruta):
+    """Clave para ordenar los .srt por idioma preferido (español, luego inglés)."""
+    partes = os.path.basename(ruta).rsplit(".", 2)
+    idioma = partes[1] if len(partes) == 3 else ""
+    if idioma in _PREFERENCIA_SUBTITULOS:
+        return (_PREFERENCIA_SUBTITULOS.index(idioma), idioma)
+    return (len(_PREFERENCIA_SUBTITULOS), idioma)
+
+
+def _carpeta_subtitulos():
+    """Carpeta temporal donde se guardan los .srt de la reproducción actual."""
+    carpeta = os.path.join(tempfile.gettempdir(), "MPV_Bridge_subs")
+    shutil.rmtree(carpeta, ignore_errors=True)
+    try:
+        os.makedirs(carpeta, exist_ok=True)
+    except OSError:
+        return None
+    return carpeta
 
 
 # URL de un build estático de ffmpeg para Windows (solo se usa si el
@@ -132,7 +171,39 @@ class MPVModel:
             return ["mpv"]
         return None
 
-    def construir_comando(self, url, calidad, usar_cookies, navegador, subtitulos=True):
+    @staticmethod
+    def _ruta_uosc():
+        """Carpeta del script uosc si viene junto a mpv (interfaz moderna)."""
+        carpeta = os.path.join(_directorio_base(), "mpv", "scripts", "uosc")
+        if os.path.isfile(os.path.join(carpeta, "main.lua")):
+            return carpeta
+        return None
+
+    def _opciones_interfaz(self):
+        """Interfaz del reproductor: uosc (tipo web) o el OSC clásico de mpv.
+
+        uosc dibuja una barra flotante con botones, tiempos, volumen lateral,
+        menú de subtítulos/velocidad y la línea de tiempo fina; su propio OSD
+        sustituye al de mpv, así que se desactiva este último.
+        """
+        uosc = self._ruta_uosc()
+        if uosc is None:
+            # Sin uosc: OSC clásico y el título del video al empezar.
+            return ["--osc=yes", "--osd-playing-msg=${media-title}"]
+        opciones = [
+            "--osc=no",
+            "--osd-bar=no",
+            f"--script={uosc}",
+            "--script-opts=uosc-timeline_style=line,uosc-timeline_size=44,"
+            "uosc-timeline_persistency=paused,uosc-volume=right",
+        ]
+        fuentes = os.path.join(_directorio_base(), "mpv", "fonts")
+        if os.path.isdir(fuentes):
+            opciones.append(f"--sub-fonts-dir={fuentes}")
+        return opciones
+
+    def construir_comando(self, url, calidad, usar_cookies, navegador,
+                          subtitulos=True, archivos_subtitulos=None):
         comando = self.obtener_comando_base()
         if comando is None:
             return None
@@ -142,27 +213,52 @@ class MPVModel:
             comando.append('--ytdl-format=bestvideo[height<=1080]+bestaudio/best[height<=1080]/best')
         # hwdec: usa la GPU si puede; slang+fallback: autoselecciona
         # subtítulos en español (luego inglés) cuando el video los trae.
+        # Interfaz: controles OSD del propio mpv, título del video al
+        # empezar (4 s), se queda abierto al terminar para ver el último
+        # frame, retoma donde se dejó y limita la ventana al 90 % de la
+        # pantalla para que un 4K no se salga de ella.
         comando += [
             f'--user-agent={self.USER_AGENT}',
             '--hwdec=auto-safe',
-            '--slang=es,es-ES,es-419,en',
+            '--slang=es,es-ES,es-419,en,en-orig',
             '--subs-fallback=yes',
+            '--osd-duration=4000',
+            '--keep-open=yes',
+            '--save-position-on-quit=yes',
+            '--cursor-autohide=3000',
+            '--autofit-larger=90%x90%',
         ]
+        comando += self._opciones_interfaz()
         if not subtitulos:
             comando.append('--sid=no')
         ruta_ytdl = _ytdl_ejecutable()
         if ruta_ytdl:
             comando.append(f'--script-opts=ytdl_hook-ytdl_path={ruta_ytdl}')
-        opciones_raw = []
+        # Cada opción va con su propio -append: el valor de sub-langs lleva
+        # comas y rompería un --ytdl-raw-options único, que separa por comas.
         if usar_cookies:
-            opciones_raw.append(f"cookies-from-browser={navegador.lower()}")
+            comando.append(
+                f"--ytdl-raw-options-append=cookies-from-browser={navegador.lower()}")
         if _impersonate_disponible():
-            opciones_raw.append("impersonate=chrome")
+            comando.append("--ytdl-raw-options-append=impersonate=chrome")
         runtime = _runtime_js()
         if runtime:
-            opciones_raw.append(f"js-runtimes={runtime}")
-        if opciones_raw:
-            comando.append(f"--ytdl-raw-options={','.join(opciones_raw)}")
+            comando.append(f"--ytdl-raw-options-append=js-runtimes={runtime}")
+        if subtitulos and archivos_subtitulos:
+            # Subtítulos ya descargados: se añaden como pistas externas para
+            # que mpv no tenga que pedirlos (YouTube corta con 429 algunas).
+            for ruta in archivos_subtitulos:
+                comando.append(f"--sub-file={ruta}")
+        elif subtitulos:
+            # Sin descarga previa (otros sitios o si falló la de arriba), se
+            # deja que ytdl_hook los pida. ignore-errors evita que un 429 en
+            # los auto-traducidos tumbe todas las pistas.
+            comando += [
+                "--ytdl-raw-options-append=write-subs=",
+                "--ytdl-raw-options-append=write-auto-subs=",
+                "--ytdl-raw-options-append=sub-langs=es-419,es-ES,es,en,en-orig",
+                "--ytdl-raw-options-append=ignore-errors=",
+            ]
         comando.append(url)
         return comando
 
@@ -178,19 +274,87 @@ class MPVModel:
                 )
             if _runtime_js() is None:
                 return False, _MENSAJE_SIN_RUNTIME
-        comando = self.construir_comando(url, calidad, usar_cookies, navegador, subtitulos)
-        if comando is None:
+        if self.obtener_comando_base() is None:
             return False, "No se encontró Flatpak ni MPV nativo en tu sistema."
-        try:
-            proceso = subprocess.Popen(comando, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        except Exception as e:
-            return False, f"No se pudo iniciar el reproductor:\n{e}"
         threading.Thread(
-            target=self._monitorear_proceso,
-            args=(proceso, on_error_temprano),
+            target=self._lanzar_reproductor,
+            args=(url, calidad, usar_cookies, navegador, on_error_temprano,
+                  subtitulos),
             daemon=True,
         ).start()
         return True, None
+
+    def _lanzar_reproductor(self, url, calidad, usar_cookies, navegador,
+                            on_error_temprano, subtitulos):
+        archivos_subs = []
+        if subtitulos and _es_youtube(url):
+            archivos_subs = self._descargar_subtitulos(url, usar_cookies, navegador)
+        comando = self.construir_comando(
+            url, calidad, usar_cookies, navegador, subtitulos, archivos_subs)
+        if comando is None:
+            on_error_temprano("No se encontró Flatpak ni MPV nativo en tu sistema.")
+            return
+        try:
+            proceso = subprocess.Popen(
+                comando, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        except Exception as e:
+            on_error_temprano(f"No se pudo iniciar el reproductor:\n{e}")
+            return
+        self._monitorear_proceso(proceso, on_error_temprano)
+
+    def _descargar_subtitulos(self, url, usar_cookies, navegador):
+        """Baja los subtítulos a disco con yt-dlp y devuelve las rutas .srt.
+
+        No se dejan como streams para ytdl_hook porque YouTube responde 429
+        a los subtítulos auto-traducidos (el "Spanish" de un video en inglés)
+        y mpv los elegía primero por --slang: la pista quedaba vacía y no se
+        veía ningún subtítulo. Las pistas originales sí se descargan y se
+        pasan al reproductor con --sub-file.
+        """
+        ejecutable = _ytdl_ejecutable()
+        carpeta = _carpeta_subtitulos()
+        if ejecutable is None or carpeta is None:
+            return []
+        opciones = []
+        runtime = _runtime_js()
+        if runtime:
+            opciones += ["--js-runtimes", runtime]
+        if usar_cookies and navegador:
+            opciones += ["--cookies-from-browser", navegador.lower()]
+        if _impersonate_disponible():
+            opciones += ["--impersonate", "chrome"]
+        comando = [
+            ejecutable,
+            "--no-warnings",
+            "--skip-download",
+            "--no-playlist",
+            "--ignore-errors",
+            "--write-subs",
+            "--write-auto-subs",
+            "--sub-langs", "es,es-ES,es-419,en,en-orig",
+            "--sub-format", "srt/best",
+            "--paths", carpeta,
+            "-o", "%(id)s.%(ext)s",
+            *opciones,
+            url,
+        ]
+        try:
+            subprocess.run(
+                comando, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                timeout=60, creationflags=_SIN_CONSOLA,
+            )
+        except Exception:
+            return []
+        try:
+            nombres = os.listdir(carpeta)
+        except OSError:
+            return []
+        return sorted(
+            (os.path.join(carpeta, nombre)
+             for nombre in nombres
+             if nombre.lower().endswith(".srt")),
+            key=_orden_subtitulos,
+        )
 
     @staticmethod
     def _monitorear_proceso(proceso, on_error_temprano):
@@ -447,7 +611,16 @@ class MPVModel:
         except Exception:
             pass
         detalle = f" (versión {version})" if version else ""
-        return True, f"yt-dlp actualizado{detalle}. Se usa al reproducir y al descargar."
+        # El binario oficial no trae curl_cffi: si se pierde, los sitios
+        # protegidos por Cloudflare dejan de funcionar sin avisar.
+        _impersonate_disponible.cache_clear()
+        aviso = ""
+        if not _impersonate_disponible():
+            aviso = ("\n\nAviso: este binario oficial no incluye curl_cffi, así que "
+                     "los sitios protegidos por Cloudflare (Pornhub y similares) "
+                     "pueden fallar. Recompila 'yt-dlp.spec' para recuperarlos.")
+        return True, (
+            f"yt-dlp actualizado{detalle}. Se usa al reproducir y al descargar.{aviso}")
 
     @staticmethod
     def _borrar_si_existe(ruta):

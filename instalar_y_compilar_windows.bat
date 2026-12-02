@@ -50,16 +50,7 @@ pyinstaller --noconfirm --onefile --windowed ^
 
 :: 6b. Compilar yt-dlp portatil (mpv lo necesita para reproducir YouTube sin depender del PATH)
 echo [INFO] Compilando yt-dlp portatil...
-pyinstaller --noconfirm --onefile ^
-    --name "yt-dlp" ^
-    --hidden-import yt_dlp ^
-    --hidden-import curl_cffi ^
-    --hidden-import curl_cffi.requests ^
-    --hidden-import _cffi_backend ^
-    --collect-all cffi ^
-    --collect-all curl_cffi ^
-    --collect-all yt_dlp ^
-    ytdlp_entry.py
+pyinstaller --noconfirm --clean yt-dlp.spec
 
 :: 7. Copiar mpv portatil junto al .exe (para que reproducir funcione sin instalar nada)
 if exist "mpv\mpv.exe" (
