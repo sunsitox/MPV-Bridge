@@ -77,7 +77,7 @@ class MPVView(tk.Tk):
         x = max(0, (self.winfo_screenwidth() - ancho) // 2)
         y = max(0, (self.winfo_screenheight() - alto) // 3)
         self.geometry(f"{ancho}x{alto}+{x}+{y}")
-        self.minsize(int(380 * self._escala), int(560 * self._escala))
+        self.minsize(int(490 * self._escala), int(560 * self._escala))
         self.resizable(True, True)
         self.configure(bg=BG)
 
@@ -186,6 +186,12 @@ class MPVView(tk.Tk):
             style="Subtitle.TLabel")
         self.subtitulo_label.grid(row=1, column=0, sticky="w", pady=(4, 0))
 
+        self._texto_actualizar_original = "↻  yt-dlp"
+        self.btn_actualizar = ttk.Button(
+            header, text=self._texto_actualizar_original,
+            style="Secondary.TButton", cursor="hand2")
+        self.btn_actualizar.grid(row=0, column=1, rowspan=2, sticky="e", padx=(12, 0))
+
         separator = tk.Frame(self.main_frame, height=1, bg=BORDER)
         separator.grid(row=1, column=0, sticky="ew", pady=(16, 18))
 
@@ -209,6 +215,7 @@ class MPVView(tk.Tk):
 
         self.calidad_var = tk.StringVar(value="720p (Recomendado para Audios)")
         self.usar_cookies_var = tk.BooleanVar(value=False)
+        self.subtitulos_var = tk.BooleanVar(value=True)
         self.navegador_var = tk.StringVar(value="Brave")
 
         self.label_calidad = ttk.Label(self.frame_config, text="CALIDAD", style="Field.TLabel")
@@ -225,6 +232,11 @@ class MPVView(tk.Tk):
             self.frame_config,
             text="Usar cookies del navegador (solo si el video pide verificación)",
             variable=self.usar_cookies_var, cursor="hand2")
+
+        self.chk_subs = ttk.Checkbutton(
+            self.frame_config,
+            text="Mostrar subtítulos si el video los tiene (español, luego inglés)",
+            variable=self.subtitulos_var, cursor="hand2")
 
         # --- Acciones -------------------------------------------------
         self.btn_play = ttk.Button(self.main_frame, text="▶   REPRODUCIR VIDEO",
@@ -296,7 +308,7 @@ class MPVView(tk.Tk):
         self.btn_pegar.grid(row=0, column=1, sticky="e")
 
         for w in (self.label_calidad, self.combo_calidad, self.label_nav,
-                  self.combo_nav, self.chk_cookies):
+                  self.combo_nav, self.chk_cookies, self.chk_subs):
             w.grid_forget()
         if compacto:
             self.label_calidad.grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, 4))
@@ -304,12 +316,14 @@ class MPVView(tk.Tk):
             self.label_nav.grid(row=3, column=0, columnspan=2, sticky="w", pady=(0, 4))
             self.combo_nav.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(0, 12))
             self.chk_cookies.grid(row=5, column=0, columnspan=2, sticky="w")
+            self.chk_subs.grid(row=6, column=0, columnspan=2, sticky="w", pady=(8, 0))
         else:
             self.label_calidad.grid(row=1, column=0, sticky="w", pady=(0, 4))
             self.label_nav.grid(row=1, column=1, sticky="w", padx=(14, 0), pady=(0, 4))
             self.combo_calidad.grid(row=2, column=0, sticky="ew")
             self.combo_nav.grid(row=2, column=1, sticky="ew", padx=(14, 0))
             self.chk_cookies.grid(row=3, column=0, columnspan=2, sticky="w", pady=(14, 0))
+            self.chk_subs.grid(row=4, column=0, columnspan=2, sticky="w", pady=(8, 0))
 
         self.titulo_label.configure(font=(FUENTE, 17 if compacto else 20, "bold"))
 
@@ -326,6 +340,18 @@ class MPVView(tk.Tk):
 
     def bind_descargar(self, callback):
         self.btn_descargar.configure(command=callback)
+
+    def bind_actualizar(self, callback):
+        self.btn_actualizar.configure(command=callback)
+
+    def habilitar_actualizar(self, habilitado):
+        self.btn_actualizar.configure(state="normal" if habilitado else "disabled")
+
+    def establecer_texto_actualizar(self, texto):
+        self.btn_actualizar.configure(text=texto)
+
+    def restaurar_texto_actualizar(self):
+        self.btn_actualizar.configure(text=self._texto_actualizar_original)
 
     def elegir_carpeta_destino(self):
         inicial = os.path.expanduser("~/Videos") if os.path.isdir(os.path.expanduser("~/Videos")) else os.path.expanduser("~")
@@ -384,6 +410,7 @@ class MPVView(tk.Tk):
 
     def obtener_calidad(self): return self.calidad_var.get()
     def obtener_usar_cookies(self): return self.usar_cookies_var.get()
+    def obtener_subtitulos(self): return self.subtitulos_var.get()
     def obtener_navegador(self): return self.navegador_var.get()
     def obtener_texto_portapapeles(self): return self.clipboard_get()
     def mostrar_advertencia(self, titulo, mensaje): messagebox.showwarning(titulo, mensaje)

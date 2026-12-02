@@ -11,8 +11,9 @@ Aplicación de escritorio con interfaz gráfica para **reproducir y descargar vi
 ## ✨ Características
 
 - 🎬 **Reproducción directa** de videos usando [mpv](https://mpv.io/) (soporta Flatpak y nativo).
-- ⬇️ **Descarga de videos** con [yt-dlp](https://github.com/yt-dlp/yt-dlp) usando la API nativa de Python.
+- ⬇️ **Descarga de videos** con el mismo [yt-dlp](https://github.com/yt-dlp/yt-dlp) portátil que la reproducción, así que actualizarlo mejora las dos.
 - 🛡️ **Bypass de Cloudflare** mediante `--impersonate chrome` (requiere `curl_cffi`).
+- 🔄 **Actualización de yt-dlp** desde la propia app con el botón «↻ yt-dlp», sin reinstalar nada.
 - 🎨 **Interfaz oscura moderna** con tema personalizado y diseño responsive.
 - 📊 **Barra de progreso en tiempo real** durante las descargas.
 - 🔔 **Notificaciones nativas** del escritorio al finalizar descargas.
@@ -26,7 +27,11 @@ Aplicación de escritorio con interfaz gráfica para **reproducir y descargar vi
 
 ### Windows
 
-**Ninguno.** La carpeta `mpv/` incluida en el proyecto trae `mpv.exe` portátil (no requiere instalación ni Flatpak). yt-dlp y curl_cffi ya quedan empaquetados dentro del `.exe`. Si usas la función **DESCARGAR VIDEO**, la app descarga automáticamente (una sola vez) un `ffmpeg.exe` portátil a una carpeta `ffmpeg/` junto al programa, solo si no detecta ffmpeg ya instalado en el sistema — necesario para unir video y audio en un solo archivo.
+La carpeta `mpv/` incluida en el proyecto trae `mpv.exe` portátil (no requiere instalación ni Flatpak). yt-dlp y curl_cffi ya quedan empaquetados dentro del `.exe`.
+
+> ADVERTENCIA: **Para YouTube hace falta además Node.js, Deno o Bun** (cualquiera de los tres vale; se recomienda Node.js LTS desde https://nodejs.org/). Sin eso, YouTube no entrega el video y la app muestra un aviso en vez del error técnico de yt-dlp. Solo hay que instalarlo una vez y reiniciar la app.
+
+Si usas la función **DESCARGAR VIDEO**, la app descarga automáticamente (una sola vez) un `ffmpeg.exe` portátil a una carpeta `ffmpeg/` junto al programa, solo si no detecta ffmpeg ya instalado en el sistema — necesario para unir video y audio en un solo archivo.
 
 ### Linux — para ejecutar desde el código fuente
 
@@ -35,11 +40,14 @@ Aplicación de escritorio con interfaz gráfica para **reproducir y descargar vi
 | Python | 3.10+ | [python.org](https://www.python.org/) |
 | yt-dlp | Última | `pip install yt-dlp` |
 | curl_cffi | Última | `pip install curl_cffi` |
+| Node.js, Deno o Bun | Cualquiera de los tres | Node.js LTS desde https://nodejs.org/ (imprescindible para YouTube) |
 | mpv | Cualquier | `sudo apt install mpv` o `flatpak install flathub io.mpv.Mpv` |
 
 ### Para usar el ejecutable compilado
 
-**Ninguno.** El ejecutable incluye todo lo necesario (Python, yt-dlp, curl_cffi, Tkinter). En Windows, mpv ya viene incluido en la carpeta `mpv/` junto al `.exe`; en Linux necesitas tener **mpv** instalado si quieres usar la función de reproducción.
+El ejecutable incluye casi todo lo necesario (Python, yt-dlp, curl_cffi, Tkinter). En Windows, mpv ya viene incluido en la carpeta `mpv/` junto al `.exe`; en Linux necesitas tener **mpv** instalado si quieres usar la función de reproducción.
+
+> ADVERTENCIA: **Para YouTube instala además Node.js, Deno o Bun** (recomendado: Node.js LTS desde https://nodejs.org/). Sin eso, la reproducción y la descarga de YouTube muestran un aviso en vez del error técnico de yt-dlp.
 
 ---
 
