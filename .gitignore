@@ -1,3 +1,18 @@
 .venv/
 build/
 dist/
+
+# Archivos locales que genera la app junto al ejecutable
+mpv_launcher_config.json
+mpv_launcher_config.json.tmp
+mpv_launcher_historial.json
+mpv_launcher_historial.json.tmp
+mpv_launcher.log
+mpv_launcher.log.1
+
+# Archivo de descargas (se crea en la carpeta de destino elegida)
+**/.mpv_launcher_archive.txt
+
+# Temporales de actualizaciones/descargas de binarios
+yt-dlp.exe.nuevo
+ffmpeg/_ffmpeg_download.zip
