@@ -85,11 +85,7 @@ class MPVView(tk.Tk):
         x = max(0, (self.winfo_screenwidth() - ancho) // 2)
         y = max(0, (self.winfo_screenheight() - alto) // 3)
         self.geometry(f"{ancho}x{alto}+{x}+{y}")
-<<<<<<< HEAD
         self.minsize(int(490 * self._escala), int(700 * self._escala))
-=======
-        self.minsize(int(380 * self._escala), int(560 * self._escala))
->>>>>>> parent of d30a4bc (Repro y descarga con yt-dlp portable, subs ES y aviso runtime JS)
         self.resizable(True, True)
         self.configure(bg=BG)
 
@@ -204,7 +200,6 @@ class MPVView(tk.Tk):
             style="Subtitle.TLabel")
         self.subtitulo_label.grid(row=1, column=0, sticky="w", pady=(4, 0))
 
-<<<<<<< HEAD
         self._texto_actualizar_original = "↻  yt-dlp"
         self.btn_actualizar = ttk.Button(
             header, text=self._texto_actualizar_original,
@@ -217,8 +212,6 @@ class MPVView(tk.Tk):
             header, text="Historial", style="Secondary.TButton", cursor="hand2")
         self.btn_historial.grid(row=0, column=3, rowspan=2, sticky="e", padx=(8, 0))
 
-=======
->>>>>>> parent of d30a4bc (Repro y descarga con yt-dlp portable, subs ES y aviso runtime JS)
         separator = tk.Frame(self.main_frame, height=1, bg=BORDER)
         separator.grid(row=1, column=0, sticky="ew", pady=(16, 18))
 
@@ -242,12 +235,9 @@ class MPVView(tk.Tk):
 
         self.calidad_var = tk.StringVar(value="720p (Recomendado para Audios)")
         self.usar_cookies_var = tk.BooleanVar(value=False)
-<<<<<<< HEAD
         self.subtitulos_var = tk.BooleanVar(value=True)
         self.subtitulos_descarga_var = tk.BooleanVar(value=False)
         self.usar_archivo_var = tk.BooleanVar(value=False)
-=======
->>>>>>> parent of d30a4bc (Repro y descarga con yt-dlp portable, subs ES y aviso runtime JS)
         self.navegador_var = tk.StringVar(value="Brave")
         self.formato_audio_var = tk.StringVar(value=_AUDIO_OPUS)
 
@@ -287,7 +277,6 @@ class MPVView(tk.Tk):
             text="Usar cookies del navegador (solo si el video pide verificación)",
             variable=self.usar_cookies_var, cursor="hand2")
 
-<<<<<<< HEAD
         self.chk_subs = ttk.Checkbutton(
             self.frame_config,
             text="Mostrar subtítulos si el video los tiene (español, luego inglés)",
@@ -303,8 +292,6 @@ class MPVView(tk.Tk):
             text="Saltar lo ya descargado (archivo de descargas)",
             variable=self.usar_archivo_var, cursor="hand2")
 
-=======
->>>>>>> parent of d30a4bc (Repro y descarga con yt-dlp portable, subs ES y aviso runtime JS)
         # --- Acciones -------------------------------------------------
         self.btn_play = ttk.Button(self.main_frame, text="▶   REPRODUCIR VIDEO",
                                    style="Play.TButton", cursor="hand2")
@@ -385,20 +372,15 @@ class MPVView(tk.Tk):
         self.btn_pegar.grid(row=0, column=1, sticky="e")
 
         for w in (self.label_calidad, self.combo_calidad, self.label_nav,
-<<<<<<< HEAD
                   self.combo_nav, self.label_audio, self.frame_audio,
                   self.chk_cookies, self.chk_subs, self.chk_subs_descarga,
                   self.chk_archivo):
-=======
-                  self.combo_nav, self.chk_cookies):
->>>>>>> parent of d30a4bc (Repro y descarga con yt-dlp portable, subs ES y aviso runtime JS)
             w.grid_forget()
         if compacto:
             self.label_calidad.grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, 4))
             self.combo_calidad.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(0, 12))
             self.label_nav.grid(row=3, column=0, columnspan=2, sticky="w", pady=(0, 4))
             self.combo_nav.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(0, 12))
-<<<<<<< HEAD
             self.label_audio.grid(row=5, column=0, columnspan=2, sticky="w", pady=(0, 4))
             self.frame_audio.grid(row=6, column=0, columnspan=2, sticky="w", pady=(0, 12))
             self.chk_cookies.grid(row=7, column=0, columnspan=2, sticky="w")
@@ -406,15 +388,11 @@ class MPVView(tk.Tk):
             self.chk_subs_descarga.grid(
                 row=9, column=0, columnspan=2, sticky="w", pady=(8, 0))
             self.chk_archivo.grid(row=10, column=0, columnspan=2, sticky="w", pady=(8, 0))
-=======
-            self.chk_cookies.grid(row=5, column=0, columnspan=2, sticky="w")
->>>>>>> parent of d30a4bc (Repro y descarga con yt-dlp portable, subs ES y aviso runtime JS)
         else:
             self.label_calidad.grid(row=1, column=0, sticky="w", pady=(0, 4))
             self.label_nav.grid(row=1, column=1, sticky="w", padx=(14, 0), pady=(0, 4))
             self.combo_calidad.grid(row=2, column=0, sticky="ew")
             self.combo_nav.grid(row=2, column=1, sticky="ew", padx=(14, 0))
-<<<<<<< HEAD
             self.label_audio.grid(row=3, column=0, columnspan=2, sticky="w", pady=(14, 4))
             self.frame_audio.grid(row=4, column=0, columnspan=2, sticky="w")
             self.chk_cookies.grid(row=5, column=0, columnspan=2, sticky="w", pady=(14, 0))
@@ -422,9 +400,6 @@ class MPVView(tk.Tk):
             self.chk_subs_descarga.grid(
                 row=7, column=0, columnspan=2, sticky="w", pady=(8, 0))
             self.chk_archivo.grid(row=8, column=0, columnspan=2, sticky="w", pady=(8, 0))
-=======
-            self.chk_cookies.grid(row=3, column=0, columnspan=2, sticky="w", pady=(14, 0))
->>>>>>> parent of d30a4bc (Repro y descarga con yt-dlp portable, subs ES y aviso runtime JS)
 
         self.titulo_label.configure(font=(FUENTE, 17 if compacto else 20, "bold"))
         # El modo compacto apila los campos y ocupa más alto: la ventana no
@@ -446,7 +421,6 @@ class MPVView(tk.Tk):
     def bind_descargar(self, callback):
         self.btn_descargar.configure(command=callback)
 
-<<<<<<< HEAD
     def bind_descargar_audio(self, callback):
         self.btn_descargar_audio.configure(command=callback)
 
@@ -478,10 +452,6 @@ class MPVView(tk.Tk):
             inicial = (os.path.expanduser("~/Videos")
                        if os.path.isdir(os.path.expanduser("~/Videos"))
                        else os.path.expanduser("~"))
-=======
-    def elegir_carpeta_destino(self):
-        inicial = os.path.expanduser("~/Videos") if os.path.isdir(os.path.expanduser("~/Videos")) else os.path.expanduser("~")
->>>>>>> parent of d30a4bc (Repro y descarga con yt-dlp portable, subs ES y aviso runtime JS)
         return filedialog.askdirectory(initialdir=inicial, title="Elegir carpeta de destino")
 
     def aplicar_config(self, config):

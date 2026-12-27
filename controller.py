@@ -2,6 +2,7 @@
 Controlador: conecta los eventos de la vista con la lógica del modelo.
 """
 import functools
+import threading
 import traceback
 from model import (
     MPVModel, agregar_historial, cargar_config, estado_sistema, extraer_urls,
@@ -32,7 +33,6 @@ class MPVController:
         self.view.bind_reproducir(self.reproducir_video)
         self.view.bind_pegar(self.pegar_url)
         self.view.bind_descargar(self.descargar_video)
-<<<<<<< HEAD
         self.view.bind_descargar_audio(self.descargar_audio)
         self.view.bind_actualizar(self.actualizar_ytdlp)
         self.view.bind_estado(self.mostrar_estado)
@@ -45,8 +45,6 @@ class MPVController:
             guardar_config(self.view.obtener_config_actual())
         except Exception:
             pass
-=======
->>>>>>> parent of d30a4bc (Repro y descarga con yt-dlp portable, subs ES y aviso runtime JS)
 
     @_manejar_errores
     def reproducir_video(self):
@@ -195,7 +193,6 @@ class MPVController:
                 return
         self._descarga_audio = audio
         self.view.habilitar_descarga(False)
-<<<<<<< HEAD
         self.view.establecer_texto_descarga("CONECTANDO…", audio=audio)
         self.view.establecer_estado(
             "Preparando descarga de audio…" if audio else "Preparando descarga…", "info")
@@ -223,45 +220,24 @@ class MPVController:
                 subtitulos_descarga=self.view.obtener_subtitulos_descarga(),
                 usar_archivo=self.view.obtener_usar_archivo(),
             )
-=======
-        self.view.establecer_texto_descarga("CONECTANDO…")
-        self.view.establecer_estado("Preparando descarga…", "info")
-        
-        ok, resultado = self.model.descargar_video(
-            url, self.view.obtener_calidad(), self.view.obtener_usar_cookies(),
-            self.view.obtener_navegador(), carpeta,
-            on_iniciado=self._on_descarga_iniciada,
-            on_progreso=self._on_progreso_descarga,
-            on_finalizado=self._on_descarga_finalizada,
-        )
->>>>>>> parent of d30a4bc (Repro y descarga con yt-dlp portable, subs ES y aviso runtime JS)
         if ok:
             self._proceso_descarga = resultado
         else:
             self.view.habilitar_descarga(True)
             self.view.restaurar_texto_descarga(audio=audio)
             self.view.establecer_estado("Error de descarga", "error")
-<<<<<<< HEAD
             self.view.mostrar_error(
                 "Error de descarga", resultado or "No se pudo iniciar la descarga.")
             registrar_log(f"ERROR descarga url={url}: {resultado}")
             self._terminar_trabajo()
-=======
-            self.view.mostrar_error("Error de descarga", resultado)
->>>>>>> parent of d30a4bc (Repro y descarga con yt-dlp portable, subs ES y aviso runtime JS)
 
     @_manejar_errores
     def cancelar_descarga(self):
         self._cola.clear()  # cancelar vacía también la cola pendiente
         self.model.cancelar_descarga(self._proceso_descarga)
         self.view.cerrar_ventana_descarga()
-<<<<<<< HEAD
         self.view.establecer_texto_descarga("CANCELANDO…", audio=self._descarga_audio)
         self.view.establecer_estado("Cancelando la descarga…", "neutro")
-=======
-        self.view.habilitar_descarga(True)
-        self.view.restaurar_texto_descarga()
->>>>>>> parent of d30a4bc (Repro y descarga con yt-dlp portable, subs ES y aviso runtime JS)
 
     def _en_hilo_principal_seguro(self, funcion):
         def envoltura():
@@ -282,7 +258,6 @@ class MPVController:
         self._en_hilo_principal_seguro(
             lambda: self.view.actualizar_progreso_descarga(porcentaje, detalle))
 
-<<<<<<< HEAD
     def _on_descarga_cancelada(self):
         audio = self._descarga_audio
 
@@ -297,8 +272,6 @@ class MPVController:
             self._terminar_trabajo()
         self._en_hilo_principal_seguro(actualizar)
 
-=======
->>>>>>> parent of d30a4bc (Repro y descarga con yt-dlp portable, subs ES y aviso runtime JS)
     def _on_descarga_finalizada(self, ok, mensaje):
         audio = self._descarga_audio
         trabajo = self._trabajo_actual
@@ -319,7 +292,6 @@ class MPVController:
             self._terminar_trabajo()
         self._en_hilo_principal_seguro(actualizar)
 
-<<<<<<< HEAD
     @_manejar_errores
     def actualizar_ytdlp(self):
         self.view.habilitar_actualizar(False)
@@ -385,8 +357,6 @@ class MPVController:
             "yt-dlp actualizado" if ok else "No se pudo actualizar yt-dlp",
             mensaje, tipo="info" if ok else "error")
 
-=======
->>>>>>> parent of d30a4bc (Repro y descarga con yt-dlp portable, subs ES y aviso runtime JS)
     def _on_error_temprano(self, detalle):
         registrar_log(f"ERROR mpv: {detalle}")
 
